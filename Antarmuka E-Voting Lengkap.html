@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>E-Voting PEMIRA BEM STAIMAS WONOGIRI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    html, body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .scroll-touch {
+      -webkit-overflow-scrolling: touch;
+    }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- LOADER GLOBAL                                                          -->
+  <!-- ===================================================================== -->
+  <div id="loader" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl px-8 py-6 flex flex-col items-center gap-3 max-w-xs w-full text-center">
+      <div class="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+      <p id="loaderText" class="text-sm font-semibold text-slate-700">Menghubungkan ke Database...</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFIKASI                                                       -->
+  <!-- ===================================================================== -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] max-w-md w-[92vw]">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700">
+      <i id="toastIcon" data-lucide="info" class="w-5 h-5 shrink-0 text-indigo-400"></i>
+      <span id="toastMessage" class="text-sm font-medium leading-snug">Pesan sistem</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HEADER / NAVBAR                                                        -->
+  <!-- ===================================================================== -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0 shadow">
+          <i data-lucide="vote" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerTitle" class="text-sm sm:text-base font-bold truncate">PEMIRA BEM STAIMAS WONOGIRI</h1>
+          <p class="text-[11px] text-slate-300 truncate">Panitia Penyelenggara Pemilihan Umum (PPPU)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button onclick="switchView('login')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 transition flex items-center gap-1.5">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Bilik Suara</span>
+        </button>
+        <button onclick="switchView('quickcount')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 transition flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Real Count</span>
+        </button>
+        <button onclick="openAdminModal()" title="Panel Panitia (PPPU)" class="p-2 rounded-lg bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 transition border border-amber-400/30">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- KONTEN UTAMA                                                           -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- Status Badge Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+      <div class="flex items-center gap-2">
+        <span id="statusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Bilik Suara: BUKA
+        </span>
+      </div>
+      <div class="text-xs text-slate-500 flex items-center gap-3">
+        <span>Total DPT: <strong id="statTotalDPT" class="text-slate-800">0</strong></span>
+        <span>Sudah Memilih: <strong id="statSudahMemilih" class="text-emerald-600">0</strong></span>
+      </div>
+    </div>
+
+    <!-- VIEW 1: LOGIN PEMILIH -->
+    <section id="viewLogin" class="max-w-md mx-auto">
+      <!-- Kartu Jika Bilik Suara Ditutup -->
+      <div id="loginClosedCard" class="hidden bg-white rounded-2xl shadow-sm border border-amber-200 p-8 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="lock" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-bold text-slate-800 mb-2">Bilik Suara Ditutup Sementara</h2>
+        <p class="text-sm text-slate-500">Saat ini Panitia Penyelenggara Pemilihan Umum (PPPU) menutup akses bilik suara. Silakan hubungi panitia untuk informasi jadwal pemilihan.</p>
+      </div>
+
+      <!-- Form Login Pemilih -->
+      <div id="loginFormCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-gradient-to-br from-indigo-600 to-slate-900 p-6 text-white text-center">
+          <div class="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-3 backdrop-blur">
+            <i data-lucide="user-check" class="w-7 h-7"></i>
+          </div>
+          <h2 class="text-xl font-bold">Verifikasi Pemilih</h2>
+          <p class="text-xs text-indigo-100 mt-1">Masukkan NIM dan Token Akses Anda untuk masuk ke Bilik Suara</p>
+        </div>
+
+        <form id="voterLoginForm" onsubmit="handleVoterLogin(event)" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">NIM (Nomor Induk Mahasiswa)</label>
+            <div class="relative">
+              <i data-lucide="id-card" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="inputNim" type="text" required placeholder="Contoh: 2024001" class="w-full pl-10 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Token Akses</label>
+            <div class="relative">
+              <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="inputToken" type="text" required placeholder="Contoh: BEM2026A" class="w-full pl-10 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none uppercase" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <span>Masuk ke Bilik Suara</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 2: BILIK SUARA -->
+    <section id="viewVoting" class="hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs text-slate-500">Pemilih Terverifikasi</p>
+          <h3 id="voterInfoName" class="font-bold text-slate-800 text-base">-</h3>
+          <p id="voterInfoMeta" class="text-xs text-slate-500">-</p>
+        </div>
+        <button onclick="logoutVoter()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+          Keluar / Batal
+        </button>
+      </div>
+
+      <div id="candidatesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+    </section>
+
+    <!-- VIEW 3: SUKSES MEMILIH -->
+    <section id="viewSuccess" class="hidden max-w-md mx-auto">
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-8 text-center">
+        <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800 mb-2">Terima Kasih!</h2>
+        <p class="text-sm text-slate-600 mb-6">Suara Anda telah sah dan tercatat secara anonim di dalam database PEMIRA BEM STAIMAS WONOGIRI.</p>
+        <button onclick="switchView('login')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">
+          Kembali ke Halaman Awal
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW 4: REAL COUNT PUBLIK -->
+    <section id="viewQuickCount" class="hidden">
+      <div id="realCountClosedCard" class="hidden max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-amber-200 p-8 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="lock" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-bold text-slate-800 mb-2">Real Count Ditutup Sementara</h2>
+        <p class="text-sm text-slate-500">Panitia Penyelenggara Pemilihan Umum (PPPU) saat ini menutup akses publik untuk hasil sementara (Real Count).</p>
+      </div>
+
+      <div id="realCountContent" class="space-y-6">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-slate-800">Real Count Perolehan Suara</h2>
+            <p class="text-xs text-slate-500">Data diperbarui secara langsung dari database Spreadsheet</p>
+          </div>
+          <button onclick="loadInitialData()" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Segarkan Data
+          </button>
+        </div>
+        <div id="quickCountList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="py-4 text-center text-xs text-slate-400 border-t border-slate-200 bg-white">
+    &copy; 2026 Panitia Penyelenggara Pemilihan Umum (PPPU) &bull; BEM STAIMAS WONOGIRI
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL KONFIRMASI PILIHAN                                               -->
+  <!-- ===================================================================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+      <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="help-circle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800">Konfirmasi Pilihan</h3>
+      <p class="text-sm text-slate-500 mt-1 mb-4">Apakah Anda yakin memilih pasangan calon:</p>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-5">
+        <p id="confirmPaslonNo" class="text-xs font-bold text-indigo-600">Paslon 01</p>
+        <p id="confirmPaslonName" class="text-sm font-bold text-slate-800 mt-0.5">-</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+        <button onclick="executeVote()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Ya, Pilih Sah</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL PANEL ADMIN (PPPU)                                               -->
+  <!-- ===================================================================== -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Header Modal -->
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
+          <div>
+            <h3 class="font-bold text-sm sm:text-base">Panel Panitia (PPPU)</h3>
+            <p class="text-[11px] text-slate-300">Manajemen Pemilihan, Paslon, DPT & Rekap Hasil</p>
+          </div>
+        </div>
+        <button onclick="closeAdminModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body Modal -->
+      <div class="p-4 sm:p-6 overflow-y-auto scroll-touch flex-1">
+        <!-- Login Admin -->
+        <div id="adminLoginSection" class="max-w-xs mx-auto py-8 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="lock" class="w-6 h-6"></i>
+          </div>
+          <h4 class="font-bold text-slate-800 mb-1">Akses Terbatas Panitia</h4>
+          <p class="text-xs text-slate-500 mb-4">Masukkan password admin untuk mengelola sistem</p>
+          <input id="adminPasswordInput" type="password" placeholder="Password Admin" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl mb-3 focus:ring-2 focus:ring-indigo-500 outline-none" onkeydown="if(event.key==='Enter') handleAdminLogin()" />
+          <button onclick="handleAdminLogin()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">Masuk Panel Admin</button>
+        </div>
+
+        <!-- Dashboard Admin -->
+        <div id="adminDashboardSection" class="hidden space-y-5">
+          <!-- Tabs Navigasi -->
+          <div class="flex gap-2 overflow-x-auto pb-2 border-b border-slate-200 scroll-touch no-print">
+            <button onclick="switchAdminTab('status')" id="tabBtnStatus" class="admin-tab-btn shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white">Status & Kontrol</button>
+            <button onclick="switchAdminTab('rekap')" id="tabBtnRekap" class="admin-tab-btn shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">Rekap Hasil</button>
+            <button onclick="switchAdminTab('paslon')" id="tabBtnPaslon" class="admin-tab-btn shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">Pengaturan Paslon</button>
+            <button onclick="switchAdminTab('dpt')" id="tabBtnDpt" class="admin-tab-btn shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">Impor / Tambah DPT</button>
+            <button onclick="switchAdminTab('kelolaDpt')" id="tabBtnKelolaDpt" class="admin-tab-btn shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">Kelola / Reset DPT</button>
+          </div>
+
+          <!-- TAB 1: STATUS & KONTROL -->
+          <div id="adminTabStatus" class="admin-tab-panel space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="border border-slate-200 rounded-xl p-4">
+                <h5 class="font-bold text-sm text-slate-800 mb-1">Status Bilik Suara</h5>
+                <p class="text-xs text-slate-500 mb-3">Saat ini: <strong id="adminStatusPemilihanText">-</strong></p>
+                <div class="flex gap-2">
+                  <button onclick="changeElectionStatus('BUKA')" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Buka Pemilihan</button>
+                  <button onclick="changeElectionStatus('TUTUP')" class="flex-1 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Tutup Pemilihan</button>
+                </div>
+              </div>
+              <div class="border border-slate-200 rounded-xl p-4">
+                <h5 class="font-bold text-sm text-slate-800 mb-1">Akses Real Count Publik</h5>
+                <p class="text-xs text-slate-500 mb-3">Saat ini: <strong id="adminStatusRealCountText">-</strong></p>
+                <div class="flex gap-2">
+                  <button onclick="changeRealCountStatus('BUKA')" class="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Buka Real Count</button>
+                  <button onclick="changeRealCountStatus('TUTUP')" class="flex-1 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Tutup Real Count</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: REKAP HASIL (KHUSUS ADMIN) -->
+          <div id="adminTabRekap" class="admin-tab-panel hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+              <h5 class="font-bold text-sm text-slate-800">Rekapitulasi Perolehan Suara</h5>
+              <div class="flex gap-2">
+                <button onclick="exportRekapCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Ekspor CSV</button>
+                <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700">Cetak</button>
+              </div>
+            </div>
+            <div id="adminRekapContainer" class="space-y-3"></div>
+          </div>
+
+          <!-- TAB 3: PENGATURAN PASLON -->
+          <div id="adminTabPaslon" class="admin-tab-panel hidden space-y-4">
+            <form id="paslonForm" onsubmit="handleSavePaslon(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h5 id="paslonFormTitle" class="font-bold text-sm text-slate-800">Tambah Pasangan Calon Baru</h5>
+                <button type="button" onclick="resetPaslonForm()" class="text-xs text-indigo-600 font-semibold hover:underline">Reset Form</button>
+              </div>
+              <input type="hidden" id="paslonId" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input id="paslonNoUrut" required placeholder="No Urut (misal: 01)" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+                <input id="paslonFakultas" required placeholder="Fakultas / Prodi" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+                <input id="paslonCapres" required placeholder="Nama Calon Presiden" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+                <input id="paslonCawapres" required placeholder="Nama Calon Wakil Presiden" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+              </div>
+              <input id="paslonFoto" placeholder="URL Foto Paslon (atau unggah file di bawah)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+              <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-semibold" />
+              <textarea id="paslonVisi" rows="2" required placeholder="Visi Paslon" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"></textarea>
+              <textarea id="paslonMisi" rows="3" required placeholder="Misi Paslon (pisahkan dengan baris baru)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"></textarea>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Simpan Data Paslon</button>
+            </form>
+
+            <div id="adminPaslonList" class="space-y-2"></div>
+          </div>
+
+          <!-- TAB 4: IMPOR / TAMBAH DPT -->
+          <div id="adminTabDpt" class="admin-tab-panel hidden space-y-4">
+            <form onsubmit="handleAddSingleDpt(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+              <h5 class="font-bold text-sm text-slate-800">Tambah Pemilih Satuan</h5>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input id="dptNim" required placeholder="NIM" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+                <input id="dptNama" required placeholder="Nama Lengkap" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+                <input id="dptFakultas" placeholder="Fakultas / Prodi" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" />
+                <input id="dptToken" placeholder="Token (kosongkan = acak otomatis)" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white uppercase" />
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Tambahkan ke DPT</button>
+            </form>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+              <h5 class="font-bold text-sm text-slate-800">Impor Massal (Paste Format CSV)</h5>
+              <p class="text-[11px] text-slate-500">Format tiap baris: <code>NIM,Nama Lengkap,Fakultas,Token(opsional)</code></p>
+              <textarea id="dptBatchInput" rows="4" placeholder="2024010,Budi Santoso,PAI,&#10;2024011,Siti Rahma,ES,BEM999" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono"></textarea>
+              <button onclick="handleImportBatchDpt()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Impor Daftar DPT</button>
+            </div>
+          </div>
+
+          <!-- TAB 5: KELOLA / RESET DPT -->
+          <div id="adminTabKelolaDpt" class="admin-tab-panel hidden space-y-3">
+            <div class="flex flex-wrap gap-2 items-center justify-between">
+              <input id="searchDptInput" oninput="renderAdminVotersTable()" placeholder="Cari NIM / Nama / Prodi..." class="px-3 py-2 text-xs border border-slate-300 rounded-lg w-full sm:w-64" />
+              <button onclick="loadAllVoters()" class="px-3 py-2 rounded-lg bg-slate-800 text-white text-xs font-semibold">Muat Ulang DPT</button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl scroll-touch">
+              <table class="w-full text-left text-xs min-w-[600px]">
+                <thead class="bg-slate-100 text-slate-600 font-semibold">
+                  <tr>
+                    <th class="p-2.5">NIM</th>
+                    <th class="p-2.5">Nama</th>
+                    <th class="p-2.5">Prodi</th>
+                    <th class="p-2.5">Token</th>
+                    <th class="p-2.5">Status</th>
+                    <th class="p-2.5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="adminVotersTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA JAVASCRIPT UTAMA                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI API GOOGLE APPS SCRIPT (UNTUK HOSTING DI VERCEL)
+    // Ganti teks di bawah dengan URL Web App (/exec) dari Google Apps Script Anda
+    // =========================================================================
+    const GAS_API_URL = 'https://script.google.com/macros/s/GANTI_DENGAN_URL_ANDA/exec';
+    const isGasEnvironment = typeof google !== 'undefined' && google.script && google.script.run;
+    const isGasApiConfigured = GAS_API_URL.startsWith('https://script.google.com/') && !GAS_API_URL.includes('GANTI_DENGAN_URL_ANDA');
+
+    // State Global Aplikasi
+    let appState = {
+      config: { namaPemilihan: 'PEMIRA BEM STAIMAS WONOGIRI', statusPemilihan: 'BUKA', statusRealCount: 'BUKA' },
+      kandidats: [],
+      statistik: { totalDPT: 0, sudahMemilih: 0, belumMemilih: 0 },
+      votersList: [],
+      currentVoter: null,
+      voterToken: null,
+      selectedPaslon: null,
+      adminPassword: null
+    };
+
+    // Data Simulasi (Otomatis dipakai di Preview atau jika GAS_API_URL belum diisi)
+    const mockDb = {
+      config: { namaPemilihan: 'PEMIRA BEM STAIMAS WONOGIRI', statusPemilihan: 'BUKA', statusRealCount: 'BUKA' },
+      kandidats: [
+        {
+          id: 'PASLON-01', noUrut: '01', capres: 'Ahmad Fauzi', cawapres: 'Siti Aminah',
+          fakultas: 'PAI & Ekonomi Syariah',
+          foto: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=600&q=80',
+          visi: 'Mewujudkan BEM yang Inklusif, Progresif, dan Aspiratif bagi Seluruh Mahasiswa.',
+          misi: '1. Transparansi advokasi mahasiswa.\n2. Penguatan UKM & Himpunan.',
+          suara: 12
+        },
+        {
+          id: 'PASLON-02', noUrut: '02', capres: 'Budi Santoso', cawapres: 'Rina Kartika',
+          fakultas: 'KPI & Hukum Keluarga Islam',
+          foto: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80',
+          visi: 'Transformasi Digital dan Akselerasi Prestasi Mahasiswa.',
+          misi: '1. Digitalisasi aspirasi mahasiswa.\n2. Pelatihan karir & beasiswa internal.',
+          suara: 9
+        }
+      ],
+      voters: [
+        { nim: '2024001', nama: 'Mahasiswa Uji Coba 1', fakultas: 'PAI', token: 'BEM2026A', status: 'Belum' },
+        { nim: '2024002', nama: 'Mahasiswa Uji Coba 2', fakultas: 'ES', token: 'BEM2026B', status: 'Sudah' }
+      ]
+    };
+
+    function safeCreateIcons() {
+      try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (e) {}
+    }
+
+    // Pengaman Anti-Stuck Loader (10 detik)
+    setTimeout(() => {
+      const loader = document.getElementById('loader');
+      if (loader && !loader.classList.contains('hidden')) {
+        hideLoader();
+        showToast('Waktu koneksi habis. Pastikan internet stabil & GAS_API_URL benar.', 'error');
+      }
+    }, 10000);
+
+    // =========================================================================
+    // 2. PEMANGGIL BACKEND (GAS Native -> Vercel Fetch API -> Simulasi Lokal)
+    // =========================================================================
+    function runBackend(fnName, args, onSuccess, onFailure) {
+      if (isGasEnvironment) {
+        let runner = google.script.run
+          .withSuccessHandler(onSuccess)
+          .withFailureHandler((err) => {
+            hideLoader();
+            if (onFailure) onFailure(err);
+            else showToast('Kesalahan Server: ' + (err.message || err), 'error');
+          });
+        runner[fnName].apply(runner, args || []);
+      } else if (isGasApiConfigured) {
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: fnName, args: args || [] })
+        })
+          .then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
+          .then(text => {
+            try { onSuccess(JSON.parse(text)); }
+            catch (e) { throw new Error('Respons bukan JSON. Pastikan Code.gs sudah di-deploy ulang.'); }
+          })
+          .catch(err => {
+            hideLoader();
+            if (onFailure) onFailure(err);
+            else showToast('Gagal terhubung ke Database: ' + (err.message || err), 'error');
+          });
+      } else {
+        // Mode Simulasi Otomatis
+        setTimeout(() => onSuccess(runMock(fnName, args || [])), 250);
+      }
+    }
+
+    function runMock(fnName, args) {
+      if (fnName === 'getInitialData') {
+        const sudah = mockDb.voters.filter(v => v.status === 'Sudah').length;
+        return {
+          status: 'success',
+          config: mockDb.config,
+          kandidats: mockDb.kandidats,
+          statistik: { totalDPT: mockDb.voters.length, sudahMemilih: sudah, belumMemilih: mockDb.voters.length - sudah }
+        };
+      }
+      if (fnName === 'verifyVoter') {
+        if (mockDb.config.statusPemilihan !== 'BUKA') return { status: 'error', message: 'Pemilihan sedang DITUTUP.' };
+        const v = mockDb.voters.find(x => x.nim === String(args[0]).trim());
+        if (!v) return { status: 'error', message: 'NIM tidak terdaftar (coba: 2024001).' };
+        if (v.token !== String(args[1]).trim().toUpperCase()) return { status: 'error', message: 'Token salah (coba: BEM2026A).' };
+        if (v.status === 'Sudah') return { status: 'error', message: 'NIM ini sudah memilih.' };
+        return { status: 'success', voter: v };
+      }
+      if (fnName === 'submitVote') {
+        const v = mockDb.voters.find(x => x.nim === String(args[0]).trim());
+        const k = mockDb.kandidats.find(x => x.id === args[2]);
+        if (v && k) { v.status = 'Sudah'; k.suara++; return { status: 'success', message: 'Suara berhasil dicatat (Simulasi).' }; }
+        return { status: 'error', message: 'Gagal mencatat suara.' };
+      }
+      if (fnName === 'verifyAdmin') return args[0] === 'admin123' ? { status: 'success' } : { status: 'error', message: 'Password salah (default: admin123)' };
+      if (fnName === 'toggleElectionStatus') { mockDb.config.statusPemilihan = args[1]; return { status: 'success', newStatus: args[1] }; }
+      if (fnName === 'toggleRealCountStatus') { mockDb.config.statusRealCount = args[1]; return { status: 'success', newStatus: args[1] }; }
+      if (fnName === 'getAllVoters') return { status: 'success', voters: mockDb.voters };
+      if (fnName === 'addVotersBatch') {
+        args[1].forEach(v => mockDb.voters.push({ nim: v.nim, nama: v.nama, fakultas: v.fakultas || '-', token: v.token || 'BEMNEW', status: 'Belum' }));
+        return { status: 'success', message: 'Berhasil menambahkan DPT (Simulasi).' };
+      }
+      if (fnName === 'resetVoterAccess') {
+        const v = mockDb.voters.find(x => x.nim === args[1]);
+        if (v) { v.status = 'Belum'; if (args[2]) v.token = 'BEM' + Math.random().toString(36).substring(2, 6).toUpperCase(); }
+        return { status: 'success', message: 'Akses ulang berhasil (Simulasi).' };
+      }
+      if (fnName === 'deleteVoter') {
+        mockDb.voters = mockDb.voters.filter(x => x.nim !== args[1]);
+        return { status: 'success', message: 'DPT dihapus (Simulasi).' };
+      }
+      if (fnName === 'saveCandidate') {
+        const p = args[1];
+        if (p.id) {
+          const idx = mockDb.kandidats.findIndex(k => k.id === p.id);
+          if (idx > -1) mockDb.kandidats[idx] = { ...mockDb.kandidats[idx], ...p };
+        } else {
+          mockDb.kandidats.push({ ...p, id: 'PASLON-' + Date.now(), suara: 0 });
+        }
+        return { status: 'success', message: 'Data paslon disimpan (Simulasi).' };
+      }
+      if (fnName === 'deleteCandidate') {
+        mockDb.kandidats = mockDb.kandidats.filter(k => k.id !== args[1]);
+        return { status: 'success', message: 'Paslon dihapus (Simulasi).' };
+      }
+      return { status: 'error', message: 'Fungsi tidak ditemukan.' };
+    }
+
+    // =========================================================================
+    // 3. INISIALISASI & NAVIGASI HALAMAN
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      safeCreateIcons();
+      loadInitialData();
+    });
+
+    function loadInitialData() {
+      showLoader('Menghubungkan ke Database...');
+      runBackend('getInitialData', [], (res) => {
+        hideLoader();
+        if (res && res.status === 'success') {
+          appState.config = res.config || appState.config;
+          appState.kandidats = res.kandidats || [];
+          appState.statistik = res.statistik || appState.statistik;
+          updateUI();
+        } else {
+          showToast((res && res.message) || 'Gagal memuat data awal.', 'error');
+        }
+      });
+    }
+
+    function updateUI() {
+      document.getElementById('headerTitle').innerText = appState.config.namaPemilihan || 'PEMIRA BEM STAIMAS WONOGIRI';
+      document.getElementById('statTotalDPT').innerText = appState.statistik.totalDPT;
+      document.getElementById('statSudahMemilih').innerText = appState.statistik.sudahMemilih;
+
+      const isOpen = appState.config.statusPemilihan === 'BUKA';
+      const badge = document.getElementById('statusBadge');
+      badge.className = isOpen
+        ? 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700'
+        : 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700';
+      badge.innerHTML = isOpen
+        ? '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Bilik Suara: BUKA'
+        : '<span class="w-2 h-2 rounded-full bg-rose-500"></span>Bilik Suara: TUTUP';
+
+      document.getElementById('loginClosedCard').classList.toggle('hidden', isOpen);
+      document.getElementById('loginFormCard').classList.toggle('hidden', !isOpen);
+
+      document.getElementById('adminStatusPemilihanText').innerText = appState.config.statusPemilihan;
+      document.getElementById('adminStatusRealCountText').innerText = appState.config.statusRealCount;
+
+      renderQuickCount();
+      renderAdminRekap();
+      renderAdminPaslonList();
+      safeCreateIcons();
+    }
+
+    function switchView(view) {
+      ['viewLogin', 'viewVoting', 'viewSuccess', 'viewQuickCount'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      if (view === 'login') document.getElementById('viewLogin').classList.remove('hidden');
+      if (view === 'voting') document.getElementById('viewVoting').classList.remove('hidden');
+      if (view === 'success') document.getElementById('viewSuccess').classList.remove('hidden');
+      if (view === 'quickcount') {
+        document.getElementById('viewQuickCount').classList.remove('hidden');
+        renderQuickCount();
+      }
+      safeCreateIcons();
+    }
+
+    // =========================================================================
+    // 4. LOGIN PEMILIH & VOTING
+    // =========================================================================
+    function handleVoterLogin(e) {
+      e.preventDefault();
+      const nim = document.getElementById('inputNim').value.trim();
+      const token = document.getElementById('inputToken').value.trim().toUpperCase();
+      showLoader('Memverifikasi identitas...');
+      runBackend('verifyVoter', [nim, token], (res) => {
+        hideLoader();
+        if (res.status === 'success') {
+          appState.currentVoter = res.voter;
+          appState.voterToken = token;
+          document.getElementById('voterInfoName').innerText = res.voter.nama;
+          document.getElementById('voterInfoMeta').innerText = `NIM: ${res.voter.nim} • ${res.voter.fakultas}`;
+          renderCandidates();
+          switchView('voting');
+        } else {
+          showToast(res.message, 'error');
+        }
+      });
+    }
+
+    function logoutVoter() {
+      appState.currentVoter = null;
+      appState.voterToken = null;
+      switchView('login');
+    }
+
+    function renderCandidates() {
+      const grid = document.getElementById('candidatesGrid');
+      grid.innerHTML = appState.kandidats.map(k => `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+          <div class="relative h-56 bg-slate-200">
+            <img src="${k.foto || 'https://via.placeholder.com/600x400?text=Paslon+' + k.noUrut}" alt="Paslon ${k.noUrut}" class="w-full h-full object-cover" />
+            <span class="absolute top-3 left-3 bg-slate-900/90 text-white px-3 py-1 rounded-full text-xs font-bold">No. Urut ${k.noUrut}</span>
+          </div>
+          <div class="p-5 flex-1 flex flex-col">
+            <h3 class="text-lg font-bold text-slate-800">${k.capres} & ${k.cawapres}</h3>
+            <p class="text-xs text-indigo-600 font-semibold mb-3">${k.fakultas}</p>
+            <div class="text-xs text-slate-600 space-y-2 mb-5 flex-1">
+              <p><strong>Visi:</strong> ${k.visi}</p>
+              <p class="whitespace-pre-line"><strong>Misi:</strong>\n${k.misi}</p>
+            </div>
+            <button onclick="openConfirmModal('${k.id}')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+              Pilih Paslon ${k.noUrut}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openConfirmModal(id) {
+      const k = appState.kandidats.find(x => x.id === id);
+      if (!k) return;
+      appState.selectedPaslon = k;
+      document.getElementById('confirmPaslonNo').innerText = `Paslon No. Urut ${k.noUrut}`;
+      document.getElementById('confirmPaslonName').innerText = `${k.capres} & ${k.cawapres}`;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    function executeVote() {
+      closeConfirmModal();
+      showLoader('Menyimpan suara Anda...');
+      runBackend('submitVote', [appState.currentVoter.nim, appState.voterToken, appState.selectedPaslon.id], (res) => {
+        hideLoader();
+        if (res.status === 'success') {
+          appState.currentVoter = null;
+          appState.voterToken = null;
+          document.getElementById('inputNim').value = '';
+          document.getElementById('inputToken').value = '';
+          switchView('success');
+          loadInitialData();
+        } else {
+          showToast(res.message, 'error');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 5. REAL COUNT & REKAP ADMIN
+    // =========================================================================
+    function renderQuickCount() {
+      const isOpen = appState.config.statusRealCount === 'BUKA';
+      document.getElementById('realCountClosedCard').classList.toggle('hidden', isOpen);
+      document.getElementById('realCountContent').classList.toggle('hidden', !isOpen);
+      if (!isOpen) return;
+
+      const totalVotes = appState.kandidats.reduce((s, k) => s + (Number(k.suara) || 0), 0);
+      const list = document.getElementById('quickCountList');
+      list.innerHTML = appState.kandidats.map(k => {
+        const pct = totalVotes > 0 ? ((k.suara / totalVotes) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Paslon ${k.noUrut}</span>
+              <span class="text-sm font-bold text-slate-800">${k.suara} Suara (${pct}%)</span>
+            </div>
+            <h4 class="font-bold text-slate-800 text-sm mb-3">${k.capres} & ${k.cawapres}</h4>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-indigo-600 rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAdminRekap() {
+      const totalVotes = appState.kandidats.reduce((s, k) => s + (Number(k.suara) || 0), 0);
+      const container = document.getElementById('adminRekapContainer');
+      container.innerHTML = `
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200"><p class="text-[11px] text-slate-500">Total DPT</p><p class="text-lg font-bold">${appState.statistik.totalDPT}</p></div>
+          <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200"><p class="text-[11px] text-emerald-700">Suara Masuk</p><p class="text-lg font-bold text-emerald-700">${totalVotes}</p></div>
+          <div class="bg-amber-50 p-3 rounded-xl border border-amber-200"><p class="text-[11px] text-amber-700">Belum Memilih</p><p class="text-lg font-bold text-amber-700">${appState.statistik.belumMemilih}</p></div>
+        </div>
+        ${appState.kandidats.map(k => {
+          const pct = totalVotes > 0 ? ((k.suara / totalVotes) * 100).toFixed(2) : '0.00';
+          return `<div class="border border-slate-200 rounded-xl p-3 flex justify-between items-center">
+            <div><p class="text-xs font-bold text-indigo-600">Paslon ${k.noUrut}</p><p class="text-sm font-bold">${k.capres} & ${k.cawapres}</p></div>
+            <div class="text-right"><p class="text-base font-bold">${k.suara} suara</p><p class="text-xs text-slate-500">${pct}%</p></div>
+          </div>`;
+        }).join('')}
+      `;
+    }
+
+    function exportRekapCsv() {
+      let csv = 'No_Urut,Capres,Cawapres,Suara\n';
+      appState.kandidats.forEach(k => { csv += `"${k.noUrut}","${k.capres}","${k.cawapres}",${k.suara}\n`; });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Rekap_PEMIRA_BEM_STAIMAS.csv';
+      a.click();
+    }
+
+    // =========================================================================
+    // 6. PANEL ADMIN (PASLON & DPT)
+    // =========================================================================
+    function openAdminModal() {
+      document.getElementById('adminModal').classList.remove('hidden');
+      safeCreateIcons();
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    function handleAdminLogin() {
+      const pw = document.getElementById('adminPasswordInput').value;
+      showLoader('Memverifikasi akses panitia...');
+      runBackend('verifyAdmin', [pw], (res) => {
+        hideLoader();
+        if (res.status === 'success') {
+          appState.adminPassword = pw;
+          document.getElementById('adminLoginSection').classList.add('hidden');
+          document.getElementById('adminDashboardSection').classList.remove('hidden');
+          updateUI();
+          loadAllVoters();
+        } else {
+          showToast(res.message, 'error');
+        }
+      });
+    }
+
+    function switchAdminTab(tab) {
+      document.querySelectorAll('.admin-tab-panel').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        btn.className = 'admin-tab-btn shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600';
+      });
+      const map = { status: 'Status', rekap: 'Rekap', paslon: 'Paslon', dpt: 'Dpt', kelolaDpt: 'KelolaDpt' };
+      document.getElementById('adminTab' + map[tab]).classList.remove('hidden');
+      document.getElementById('tabBtn' + map[tab]).className = 'admin-tab-btn shrink-0 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white';
+      if (tab === 'kelolaDpt') loadAllVoters();
+    }
+
+    function changeElectionStatus(newStatus) {
+      showLoader('Mengubah status bilik suara...');
+      runBackend('toggleElectionStatus', [appState.adminPassword, newStatus], (res) => {
+        hideLoader();
+        if (res.status === 'success') {
+          appState.config.statusPemilihan = newStatus;
+          updateUI();
+          showToast('Status bilik suara diubah ke: ' + newStatus, 'success');
+        } else showToast(res.message, 'error');
+      });
+    }
+
+    function changeRealCountStatus(newStatus) {
+      showLoader('Mengubah status Real Count...');
+      runBackend('toggleRealCountStatus', [appState.adminPassword, newStatus], (res) => {
+        hideLoader();
+        if (res.status === 'success') {
+          appState.config.statusRealCount = newStatus;
+          updateUI();
+          showToast('Real Count publik diubah ke: ' + newStatus, 'success');
+        } else showToast(res.message, 'error');
+      });
+    }
+
+    // Manajemen Paslon
+    function renderAdminPaslonList() {
+      const el = document.getElementById('adminPaslonList');
+      el.innerHTML = appState.kandidats.map(k => `
+        <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-indigo-600">No. ${k.noUrut} • ${k.fakultas}</p>
+            <p class="text-sm font-bold text-slate-800">${k.capres} & ${k.cawapres}</p>
+          </div>
+          <div class="flex gap-1.5 shrink-0">
+            <button onclick="editPaslon('${k.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-700 text-xs font-semibold">Edit</button>
+            <button onclick="removePaslon('${k.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-semibold">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function editPaslon(id) {
+      const k = appState.kandidats.find(x => x.id === id);
+      if (!k) return;
+      document.getElementById('paslonFormTitle').innerText = 'Edit Paslon No. ' + k.noUrut;
+      document.getElementById('paslonId').value = k.id;
+      document.getElementById('paslonNoUrut').value = k.noUrut;
+      document.getElementById('paslonCapres').value = k.capres;
+      document.getElementById('paslonCawapres').value = k.cawapres;
+      document.getElementById('paslonFakultas').value = k.fakultas;
+      document.getElementById('paslonFoto').value = k.foto;
+      document.getElementById('paslonVisi').value = k.visi;
+      document.getElementById('paslonMisi').value = k.misi;
+    }
+
+    function resetPaslonForm() {
+      document.getElementById('paslonFormTitle').innerText = 'Tambah Pasangan Calon Baru';
+      document.getElementById('paslonForm').reset();
+      document.getElementById('paslonId').value = '';
+    }
+
+    function handlePhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 500;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          document.getElementById('paslonFoto').value = canvas.toDataURL('image/jpeg', 0.7);
+          showToast('Foto berhasil dikompresi & siap disimpan.', 'success');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleSavePaslon(e) {
+      e.preventDefault();
+      const data = {
+        id: document.getElementById('paslonId').value,
+        noUrut: document.getElementById('paslonNoUrut').value.trim(),
+        capres: document.getElementById('paslonCapres').value.trim(),
+        cawapres: document.getElementById('paslonCawapres').value.trim(),
+        fakultas: document.getElementById('paslonFakultas').value.trim(),
+        foto: document.getElementById('paslonFoto').value.trim(),
+        visi: document.getElementById('paslonVisi').value.trim(),
+        misi: document.getElementById('paslonMisi').value.trim()
+      };
+      showLoader('Menyimpan data paslon...');
+      runBackend('saveCandidate', [appState.adminPassword, data], (res) => {
+        hideLoader();
+        showToast(res.message, res.status === 'success' ? 'success' : 'error');
+        if (res.status === 'success') { resetPaslonForm(); loadInitialData(); }
+      });
+    }
+
+    function removePaslon(id) {
+      showLoader('Menghapus paslon...');
+      runBackend('deleteCandidate', [appState.adminPassword, id], (res) => {
+        hideLoader();
+        showToast(res.message, res.status === 'success' ? 'success' : 'error');
+        if (res.status === 'success') loadInitialData();
+      });
+    }
+
+    // Manajemen DPT
+    function handleAddSingleDpt(e) {
+      e.preventDefault();
+      const item = {
+        nim: document.getElementById('dptNim').value.trim(),
+        nama: document.getElementById('dptNama').value.trim(),
+        fakultas: document.getElementById('dptFakultas').value.trim(),
+        token: document.getElementById('dptToken').value.trim().toUpperCase()
+      };
+      showLoader('Menambahkan DPT...');
+      runBackend('addVotersBatch', [appState.adminPassword, [item]], (res) => {
+        hideLoader();
+        showToast(res.message, res.status === 'success' ? 'success' : 'error');
+        if (res.status === 'success') { e.target.reset(); loadInitialData(); }
+      });
+    }
+
+    function handleImportBatchDpt() {
+      const raw = document.getElementById('dptBatchInput').value.trim();
+      if (!raw) return showToast('Isi data CSV terlebih dahulu.', 'error');
+      const list = raw.split('\n').map(line => {
+        const cols = line.split(',');
+        return { nim: (cols[0] || '').trim(), nama: (cols[1] || '').trim(), fakultas: (cols[2] || '-').trim(), token: (cols[3] || '').trim().toUpperCase() };
+      }).filter(v => v.nim && v.nama);
+      showLoader('Mengimpor DPT...');
+      runBackend('addVotersBatch', [appState.adminPassword, list], (res) => {
+        hideLoader();
+        showToast(res.message, res.status === 'success' ? 'success' : 'error');
+        if (res.status === 'success') { document.getElementById('dptBatchInput').value = ''; loadInitialData(); }
+      });
+    }
+
+    function loadAllVoters() {
+      if (!appState.adminPassword) return;
+      runBackend('getAllVoters', [appState.adminPassword], (res) => {
+        if (res.status === 'success') {
+          appState.votersList = res.voters || [];
+          renderAdminVotersTable();
+        }
+      });
+    }
+
+    function renderAdminVotersTable() {
+      const q = (document.getElementById('searchDptInput').value || '').toLowerCase();
+      const body = document.getElementById('adminVotersTableBody');
+      const filtered = appState.votersList.filter(v =>
+        v.nim.toLowerCase().includes(q) || v.nama.toLowerCase().includes(q) || v.fakultas.toLowerCase().includes(q)
+      );
+      body.innerHTML = filtered.map(v => `
+        <tr>
+          <td class="p-2.5 font-mono">${v.nim}</td>
+          <td class="p-2.5 font-medium">${v.nama}</td>
+          <td class="p-2.5">${v.fakultas}</td>
+          <td class="p-2.5 font-mono font-semibold text-indigo-600">${v.token}</td>
+          <td class="p-2.5">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${v.status.toLowerCase() === 'sudah' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${v.status}</span>
+          </td>
+          <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+            <button onclick="resetVoter('${v.nim}', false)" class="px-2 py-1 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">Akses Ulang</button>
+            <button onclick="resetVoter('${v.nim}', true)" class="px-2 py-1 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold">Token Baru</button>
+            <button onclick="removeVoter('${v.nim}')" class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function resetVoter(nim, newToken) {
+      showLoader('Mereset akses pemilih...');
+      runBackend('resetVoterAccess', [appState.adminPassword, nim, newToken], (res) => {
+        hideLoader();
+        showToast(res.message, res.status === 'success' ? 'success' : 'error');
+        if (res.status === 'success') { loadAllVoters(); loadInitialData(); }
+      });
+    }
+
+    function removeVoter(nim) {
+      showLoader('Menghapus pemilih...');
+      runBackend('deleteVoter', [appState.adminPassword, nim], (res) => {
+        hideLoader();
+        showToast(res.message, res.status === 'success' ? 'success' : 'error');
+        if (res.status === 'success') { loadAllVoters(); loadInitialData(); }
+      });
+    }
+
+    // =========================================================================
+    // 7. UTILITAS LOADER & TOAST
+    // =========================================================================
+    function showLoader(text = 'Memproses...') {
+      document.getElementById('loaderText').innerText = text;
+      document.getElementById('loader').classList.remove('hidden');
+    }
+
+    function hideLoader() {
+      document.getElementById('loader').classList.add('hidden');
+    }
+
+    let toastTimer;
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').innerText = message;
+      const icon = document.getElementById('toastIcon');
+      icon.className = 'w-5 h-5 shrink-0 ' + (type === 'success' ? 'text-emerald-400' : type === 'error' ? 'text-rose-400' : 'text-indigo-400');
+      toast.classList.remove('hidden');
+      safeCreateIcons();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+  </script>
+</body>
+</html>
